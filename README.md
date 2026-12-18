@@ -87,6 +87,13 @@ and paths chosen rather than merely dictated.
   has games. Season vs. Season lists every metric side by side and highlights big moves (5+ points, or 15%+)
 * Recent Games and Search Games have a season filter; on Search, ranks and percentiles are within the chosen season
 
+# Deploying
+* Merging to `main` deploys: `.github/workflows/deploy.yml` runs the tests, builds
+  `ghcr.io/pittcaleb/perfectarchive:<sha>`, then SSHes to the apps server, which runs its deploy script (backup if
+  migrations are pending, migrate, static files, restart, health check with rollback, statistics rebuild). The
+  server side lives in the apps-server repo (`deploy/perfectarchive.sh`).
+* Re-run a deploy from the Actions tab ("Run workflow"). Server config (`env/perfectarchive.env`) is on the server only.
+
 # Development
 * Tests: `python manage.py test --settings=perfectarchive.settings_test` (SQLite, no MySQL needed)
 * Local site on SQLite: `DEBUG=True python manage.py runserver --settings=perfectarchive.settings_test`
