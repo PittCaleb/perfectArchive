@@ -4,7 +4,7 @@ Run with:  python manage.py test --settings=perfectarchive.settings_test
 import datetime
 import json
 
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 
 from .models import CustomUser, Game, Player, StatisticsCache
@@ -36,10 +36,15 @@ class GameNumberingTests(TestCase):
         self.assertEqual((s1a.game_number, s1b.game_number, s2a.game_number), (1, 2, 1))
         self.assertEqual(s2a.label, 'S2 Ep 1')
 
-    @override_settings(CURRENT_SEASON=2)
-    def test_season_defaults_to_current(self):
-        game = Game.objects.create(air_date=datetime.date(2026, 9, 7), episode_number=1, episode_title='x')
-        self.assertEqual((game.season, game.game_number), (2, 1))
+    def test_season_defaults_to_latest_season_entered(self):
+        first = Game.objects.create(air_date=datetime.date(2025, 9, 8), episode_number=1, episode_title='x')
+        self.assertEqual((first.season, first.game_number), (1, 1))
+        make_game(1, datetime.date(2025, 9, 9))  # S1 Ep 2
+        nxt = Game.objects.create(air_date=datetime.date(2025, 9, 10), episode_number=1, episode_title='y')
+        self.assertEqual((nxt.season, nxt.game_number), (1, 3))
+        make_game(2, datetime.date(2026, 9, 7))  # admin switches to Season 2 by hand
+        after = Game.objects.create(air_date=datetime.date(2026, 9, 8), episode_number=1, episode_title='z')
+        self.assertEqual((after.season, after.game_number), (2, 2))
 
 
 class GameEntryApiTests(TestCase):
@@ -69,10 +74,13 @@ class GameEntryApiTests(TestCase):
         self.assertEqual(self.post_game(season='two').status_code, 400)
         self.assertEqual(self.post_game(season=0).status_code, 400)
 
-    def test_score_page_defaults_to_current_season(self):
-        with override_settings(CURRENT_SEASON=2):
-            response = self.client.get(reverse('score_game'))
+    def test_score_page_defaults_to_latest_season(self):
+        response = self.client.get(reverse('score_game'))
+        self.assertContains(response, 'id="season" min="1" value="1"')
+        self.assertEqual(self.post_game(season=2).status_code, 201)
+        response = self.client.get(reverse('score_game'))
         self.assertContains(response, 'id="season" min="1" value="2"')
+        self.assertContains(response, '"2": 2')  # next Season 2 game is Ep 2
 
 
 class PermalinkTests(TestCase):
@@ -107,8 +115,7 @@ class StatisticsBySeasonTests(TestCase):
         self.assertContains(response, 'Season 1 vs. Season 2')
         self.assertContains(response, 'Biggest differences')  # winners earned $2,000 more in season 2
 
-    @override_settings(CURRENT_SEASON=2)
-    def test_default_view_is_current_season(self):
+    def test_default_view_is_latest_season(self):
         response = self.client.get(reverse('statistics'))
         self.assertEqual(response.context['selected_view'], '2')
 

@@ -78,11 +78,16 @@ class Game(models.Model):
 
     def save(self, *args, **kwargs):
         if self.season is None:
-            self.season = settings.CURRENT_SEASON
+            self.season = Game.latest_season()
         if self.game_number is None:
             last = Game.objects.filter(season=self.season).aggregate(n=models.Max('game_number'))['n']
             self.game_number = (last or 0) + 1
         super().save(*args, **kwargs)
+
+    @classmethod
+    def latest_season(cls):
+        """The season new games default to: the highest season entered so far (1 before any games)."""
+        return cls.objects.aggregate(s=models.Max('season'))['s'] or 1
 
     @property
     def label(self):
