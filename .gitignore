@@ -1,2 +1,8 @@
 /.env
 /user_data.sh
+
+# Old deploy script with secrets in it; never commit
+remote_deploy.sh
+
+# Python bytecode
+__pycache__/
