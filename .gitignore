@@ -9,3 +9,7 @@ __pycache__/
 
 # Local SQLite copy for development
 *.sqlite3
+
+# Coverage output
+.coverage
+htmlcov/

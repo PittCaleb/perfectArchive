@@ -95,6 +95,9 @@ and paths chosen rather than merely dictated.
 
 # Development
 * Tests: `python manage.py test --settings=perfectarchive.settings_test` (SQLite, no MySQL needed)
+* Coverage: `pip install -r requirements-dev.txt`, then
+  `python -m coverage run manage.py test --settings=perfectarchive.settings_test && python -m coverage report`.
+  GitHub shows the coverage % on each passing run's summary page.
 * Local site on SQLite: `DEBUG=True python manage.py runserver --settings=perfectarchive.settings_test`
   (database file `local.sqlite3`, or set `SQLITE_PATH`)
 

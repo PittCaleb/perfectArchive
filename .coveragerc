@@ -1,0 +1,14 @@
+[run]
+source = archives, gameplay, perfectarchive
+omit =
+    */migrations/*
+    */tests.py
+    perfectarchive/asgi.py
+    perfectarchive/wsgi.py
+    perfectarchive/settings_test.py
+    manage.py
+
+[report]
+show_missing = true
+skip_empty = true
+precision = 1
