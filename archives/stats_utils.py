@@ -51,17 +51,70 @@ def _calculate_game_outcomes(game):
     return advancing_ids, winner_ids
 
 
-def update_statistics_cache():
+def scope_for(season):
+    """Cache scope key: 'all' for every season, else the season number as a string."""
+    return StatisticsCache.ALL if season is None else str(season)
+
+
+def seasons_with_games():
+    return list(Game.objects.values_list('season', flat=True).distinct().order_by('season'))
+
+
+def rebuild_all_statistics():
+    """Rebuild the all-seasons cache and one cache per season."""
+    update_statistics_cache()
+    for season in seasons_with_games():
+        update_statistics_cache(season=season)
+
+
+def _summary_stats(games_qs):
+    """Headline numbers per scope, used by the statistics header and the season comparison."""
+    games = list(games_qs.prefetch_related('players'))
+    winner_totals = []
+    fast_line_scores = []
+    final_round_players = 0
+    perfect_final = 0
+    for game in games:
+        advancing_ids, winner_ids = _calculate_game_outcomes(game)
+        for p in game.players.all():
+            if p.id in winner_ids:
+                winner_totals.append(p.total_winnings)
+            if p.fast_line_score is not None:
+                fast_line_scores.append(p.fast_line_score)
+            if p.final_round_correct_count is not None:
+                final_round_players += 1
+                if p.final_round_correct_count == 5:
+                    perfect_final += 1
+    air_dates = [g.air_date for g in games]
+    return {
+        'games': len(games),
+        'first_air_date': min(air_dates).isoformat() if air_dates else None,
+        'last_air_date': max(air_dates).isoformat() if air_dates else None,
+        'avg_winner_total': (sum(winner_totals) / len(winner_totals)) if winner_totals else 0,
+        'max_winner_total': max(winner_totals, default=0),
+        'avg_fast_line_score': (sum(fast_line_scores) / len(fast_line_scores)) if fast_line_scores else 0,
+        'perfect_final_pct': (perfect_final / final_round_players * 100) if final_round_players else 0,
+        'perfect_final_count': perfect_final,
+    }
+
+
+def update_statistics_cache(season=None):
     """
     Performs all statistics calculations and saves the result to the cache.
+
+    season=None covers every season ("all"); a season number limits everything to that season.
     """
-    latest_game = Game.objects.order_by('-id').first()
+    scope = scope_for(season)
+    games_qs = Game.objects.all() if season is None else Game.objects.filter(season=season)
+    players_qs = Player.objects.all() if season is None else Player.objects.filter(game__season=season)
+
+    latest_game = games_qs.order_by('-id').first()
     if not latest_game:
-        StatisticsCache.objects.all().delete()
+        StatisticsCache.objects.filter(scope=scope).delete()
         return
 
-    all_players = Player.objects.select_related('game').all()
-    all_games = Game.objects.prefetch_related('players').all()
+    all_players = players_qs.select_related('game').all()
+    all_games = games_qs.prefetch_related('players').all()
     all_games_count = all_games.count()
 
     # --- Turn Order Performance Logic ---
@@ -157,7 +210,7 @@ def update_statistics_cache():
     }
 
     # --- Podium Performance ---
-    podium_stats_query = Player.objects.values('podium_number').annotate(total_players=Count('id'),
+    podium_stats_query = players_qs.values('podium_number').annotate(total_players=Count('id'),
                                                                          r1_correct=Count('id', filter=Q(
                                                                              round1_correct=True)),
                                                                          r2_correct=Count('id', filter=Q(
@@ -231,7 +284,7 @@ def update_statistics_cache():
             if p.id in advancing_ids: advancement_stats_raw[podium]['advanced'] += 1
             if p.id in winner_ids: advancement_stats_raw[podium]['won'] += 1
 
-    avg_scores_by_podium = Player.objects.annotate(
+    avg_scores_by_podium = players_qs.annotate(
         round_total=F('round1_score') + F('round2_score') + F('round3_score') + F('round4_score')).values(
         'podium_number').annotate(avg_score=Avg('round_total'))
     avg_score_map = {item['podium_number']: item['avg_score'] for item in avg_scores_by_podium}
@@ -270,26 +323,27 @@ def update_statistics_cache():
 
     # --- Fast Line & Leaderboards ---
     correct_counts = dict(
-        Player.objects.filter(fast_line_correct_count__isnull=False).values_list('fast_line_correct_count').annotate(
+        players_qs.filter(fast_line_correct_count__isnull=False).values_list('fast_line_correct_count').annotate(
             count=Count('id')))
-    incorrect_counts = dict(Player.objects.filter(fast_line_incorrect_count__isnull=False).values_list(
+    incorrect_counts = dict(players_qs.filter(fast_line_incorrect_count__isnull=False).values_list(
         'fast_line_incorrect_count').annotate(count=Count('id')))
     chart_labels = list(range(13))
     correct_data = [correct_counts.get(i, 0) for i in range(13)]
     incorrect_data = [incorrect_counts.get(i, 0) for i in range(13)]
-    avg_stats = Player.objects.aggregate(avg_correct=Avg('fast_line_correct_count'),
+    avg_stats = players_qs.aggregate(avg_correct=Avg('fast_line_correct_count'),
                                          avg_incorrect=Avg('fast_line_incorrect_count'))
-    top_fast_line_players = Player.objects.select_related('game').filter(
+    top_fast_line_players = players_qs.select_related('game').filter(
         fast_line_correct_count__isnull=False).order_by('-fast_line_correct_count', 'fast_line_incorrect_count')[:5]
-    top_fast_line_scores = Player.objects.annotate(
+    top_fast_line_scores = players_qs.annotate(
         round_total=Sum(F('round1_score') + F('round2_score') + F('round3_score') + F('round4_score'))).annotate(
         fast_line_total=F('round_total') + (F('fast_line_score') or 0)).filter(
         fast_line_score__isnull=False).select_related('game').order_by('-fast_line_total')[:20]
-    leaderboard_data = Player.objects.annotate(
+    leaderboard_data = players_qs.annotate(
         round_total=Sum(F('round1_score') + F('round2_score') + F('round3_score') + F('round4_score'))).annotate(
         fast_line_total=F('round_total') + (F('fast_line_score') or 0)).select_related('game').order_by(
         '-total_winnings', '-fast_line_total')[:20]
 
+    # Page numbers point into the Recent Games list, which always shows every season
     all_game_ids = list(Game.objects.values_list('id', flat=True).order_by('-air_date', '-episode_number'))
     leaderboard_players = list(top_fast_line_players) + list(top_fast_line_scores) + list(leaderboard_data) + [
         v['player'] for v in top_comebacks]
@@ -300,7 +354,7 @@ def update_statistics_cache():
         if hasattr(p, 'game_id'): p.page_number = game_page_map.get(p.game_id)
 
     # --- Final Round Performance ---
-    final_round_counts = dict(Player.objects.filter(final_round_correct_count__isnull=False).values_list(
+    final_round_counts = dict(players_qs.filter(final_round_correct_count__isnull=False).values_list(
         'final_round_correct_count').annotate(count=Count('id')))
     total_final_round_players = sum(final_round_counts.values())
     final_round_stats = []
@@ -313,7 +367,7 @@ def update_statistics_cache():
     # --- Top Podium Scores ---
     podium_leaderboards = []
     for i in range(1, 5):
-        top_players = Player.objects.filter(podium_number=i).annotate(round_total=Sum(
+        top_players = players_qs.filter(podium_number=i).annotate(round_total=Sum(
             F('round1_score') + F('round2_score') + F('round3_score') + F('round4_score'))).select_related(
             'game').order_by('-round_total')[:10]
         for p in top_players: p.page_number = game_page_map.get(p.game_id)
@@ -322,7 +376,8 @@ def update_statistics_cache():
     # Serialize Player objects to dicts for JSON
     def serialize_player_list(players):
         return [{'id': p.id, 'name': p.name, 'podium_number': p.podium_number,
-                 'game': {'id': p.game.id, 'air_date': p.game.air_date.isoformat()},
+                 'game': {'id': p.game.id, 'season': p.game.season, 'game_number': p.game.game_number,
+                          'air_date': p.game.air_date.isoformat()},
                  'fast_line_total': getattr(p, 'fast_line_total', None), 'total_winnings': p.total_winnings,
                  'final_round_correct_count': p.final_round_correct_count,
                  'fast_line_correct_count': p.fast_line_correct_count,
@@ -357,7 +412,10 @@ def update_statistics_cache():
                           top_comebacks],
     }
 
+    context_data['summary'] = _summary_stats(games_qs)
+
     StatisticsCache.objects.create(
+        scope=scope,
         through_game=latest_game,
         data=context_data
     )

@@ -73,6 +73,25 @@ and paths chosen rather than merely dictated.
 ## New stuff
 * Permalinks added for each episode for easier sharing on social media
 
+## Multiple Seasons
+* Every game has a `season` and a `game_number`; numbering restarts at 1 each season. The database `id` never
+  changes and is only used internally. Season 1 is games 1-180 (`game_number` = old `id`).
+* Games show as "Season 2 / Ep. 14" badges and "S2 Ep 14" labels everywhere a game number used to appear
+* Permalinks are `/game/<season>/<game number>/`; old `/game/<n>/` links redirect to Season 1, game n
+* Score entry has a Season field that defaults to `CURRENT_SEASON` (settings, env var, default 2) and shows the
+  game number the save will get
+* Statistics are cached per season and for all seasons combined. Saving a game rebuilds its season and "All
+  Seasons"; other seasons' statistics stay frozen (Season 1 is final). `manage.py rebuild_stats_cache` rebuilds
+  everything; `--season N` or `--all-seasons` rebuilds one scope.
+* Statistics page: Season 1 / Season 2 / All Seasons / Season vs. Season. Defaults to the current season once it
+  has games. Season vs. Season lists every metric side by side and highlights big moves (5+ points, or 15%+)
+* Recent Games and Search Games have a season filter; on Search, ranks and percentiles are within the chosen season
+
+# Development
+* Tests: `python manage.py test --settings=perfectarchive.settings_test` (SQLite, no MySQL needed)
+* Local site on SQLite: `DEBUG=True python manage.py runserver --settings=perfectarchive.settings_test`
+  (database file `local.sqlite3`, or set `SQLITE_PATH`)
+
 ## Game Play
 * Admin to enter perfect lines
 * Ability to play a perfect line game
@@ -80,6 +99,17 @@ and paths chosen rather than merely dictated.
 * 
 
 # ToDo
+
+## Multiple Seasons
+* Season vs. Season: decide which differences matter most and how to show them (charts? per-podium focus?).
+  Thresholds live in `archives/season_compare.py`
+* Season vs. Season: let visitors pick any two seasons once there are three (the view already takes `?a=1&b=2`)
+* Home page: show "Top Champions" for the current season as well as all-time?
+* Analysis page: season-aware analysis (Season 1 final analysis vs. Season 2 to date)
+* Play Game: let players choose a season's lines; leaderboards per season
+* Season details (premiere/finale dates, network) if the site needs them; today a season is just a number
+* Set `CURRENT_SEASON` in the server env so the next season change needs no code change
+* Deploy pipeline (GHCR image on merge) so schema changes and code ship together
 
 ## Play Game
 

@@ -53,6 +53,7 @@ def prelim_game_view(request):
 
         game_data = {
             'gameId': random_game_id,
+            'gameLabel': Game.objects.get(id=random_game_id).label,
             'rounds': rounds_data
         }
 

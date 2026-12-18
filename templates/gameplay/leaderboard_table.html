@@ -14,7 +14,7 @@
                 <td class="px-4 py-2 whitespace-nowrap text-sm font-medium text-white">#{{ forloop.counter }}</td>
                 <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-300">{{ entry.name }}</td>
                 <td class="px-4 py-2 whitespace-nowrap text-sm text-yellow-400 font-mono text-right">${{ entry.score|floatformat:0 }}</td>
-                <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500 font-mono text-right">{{ entry.game_played.id }}</td>
+                <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-500 font-mono text-right">{{ entry.game_played.label }}</td>
             </tr>
             {% endfor %}
             {% if scores|length == 0 %}

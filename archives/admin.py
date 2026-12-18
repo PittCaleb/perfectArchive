@@ -36,9 +36,18 @@ class CustomUserAdmin(UserAdmin):
 
 # Register your models here.
 admin.site.register(CustomUser, CustomUserAdmin)
-admin.site.register(Game)
+@admin.register(Game)
+class GameAdmin(admin.ModelAdmin):
+    list_display = ('label', 'episode_title', 'air_date', 'episode_number', 'season', 'game_number')
+    list_filter = ('season',)
+    search_fields = ('episode_title',)
+
+
 admin.site.register(Player)
 admin.site.register(Syndication)
 admin.site.register(PreliminaryLine)
-admin.site.register(StatisticsCache)
+@admin.register(StatisticsCache)
+class StatisticsCacheAdmin(admin.ModelAdmin):
+    list_display = ('scope', 'updated_at', 'through_game')
+    list_filter = ('scope',)
 

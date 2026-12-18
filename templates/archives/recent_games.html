@@ -9,6 +9,15 @@
         <p class="text-md md:text-lg text-gray-400 mt-2">A log of recently played games.</p>
     </header>
 
+    {% if seasons|length > 1 %}
+    <nav class="flex flex-wrap justify-center gap-2 mb-8 -mt-6" aria-label="Choose season">
+        <a href="?" class="px-4 py-2 rounded-full text-sm font-semibold {% if not season_filter %}bg-yellow-400 text-gray-900{% else %}bg-gray-800 text-gray-300 border border-gray-700 hover:border-yellow-400{% endif %}">All Seasons</a>
+        {% for s in seasons %}
+        <a href="?season={{ s }}" class="px-4 py-2 rounded-full text-sm font-semibold {% if season_filter == s %}bg-yellow-400 text-gray-900{% else %}bg-gray-800 text-gray-300 border border-gray-700 hover:border-yellow-400{% endif %}">Season {{ s }}</a>
+        {% endfor %}
+    </nav>
+    {% endif %}
+
     <div class="space-y-8">
         {% for game in page_obj %}
         <div class="bg-gray-800 rounded-2xl shadow-lg border border-gray-700 p-6 space-y-4" id="game-{{ game.id }}">
@@ -19,11 +28,12 @@
                     <p class="text-sm text-gray-400">{{ game.air_date|date:"F j, Y" }} (Ep. {{ game.episode_number }})</p>
                 </div>
                  <div class="flex items-center space-x-4">
-                    <button class="permalink-btn text-gray-500 hover:text-yellow-400" data-link="{% url 'game_permalink' game.id %}" title="Copy permalink">
+                    <button class="permalink-btn text-gray-500 hover:text-yellow-400" data-link="{% url 'game_permalink' game.season game.game_number %}" title="Copy permalink">
                         <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M12.586 4.586a2 2 0 112.828 2.828l-3 3a2 2 0 01-2.828 0 1 1 0 00-1.414 1.414 4 4 0 005.656 0l3-3a4 4 0 00-5.656-5.656l-1.5 1.5a1 1 0 101.414 1.414l1.5-1.5zm-5 5a2 2 0 012.828 0 1 1 0 101.414-1.414 4 4 0 00-5.656 0l-3 3a4 4 0 105.656 5.656l-1.5-1.5a1 1 0 10-1.414-1.414l-1.5 1.5a2 2 0 11-2.828-2.828l3-3z" clip-rule="evenodd"></path></svg>
                     </button>
-                    <div class="flex-shrink-0 w-12 h-12 bg-yellow-400 rounded-full flex items-center justify-center whitespace-nowrap">
-                        <span class="text-gray-900 font-bold text-base">Ep. {{ game.id }}</span>
+                    <div class="flex-shrink-0 h-12 px-3 bg-yellow-400 rounded-full flex flex-col items-center justify-center whitespace-nowrap leading-tight" title="Season {{ game.season }}, Game #{{ game.game_number }}">
+                        <span class="text-gray-800 font-semibold text-xs uppercase tracking-wide">Season {{ game.season }}</span>
+                        <span class="text-gray-900 font-bold text-base">Ep. {{ game.game_number }}</span>
                     </div>
                 </div>
             </div>
@@ -86,7 +96,7 @@
         <nav class="flex items-center justify-between" aria-label="Pagination">
             <div class="flex-1 flex justify-between sm:justify-center">
                 {% if page_obj.has_previous %}
-                    <a href="?page={{ page_obj.previous_page_number }}" class="relative inline-flex items-center px-4 py-2 border border-gray-700 text-sm font-medium rounded-md text-gray-300 bg-gray-800 hover:bg-gray-700">
+                    <a href="?{% if season_filter %}season={{ season_filter }}&{% endif %}page={{ page_obj.previous_page_number }}" class="relative inline-flex items-center px-4 py-2 border border-gray-700 text-sm font-medium rounded-md text-gray-300 bg-gray-800 hover:bg-gray-700">
                         Previous
                     </a>
                 {% endif %}
@@ -94,7 +104,7 @@
                     Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
                 </span>
                 {% if page_obj.has_next %}
-                    <a href="?page={{ page_obj.next_page_number }}" class="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-700 text-sm font-medium rounded-md text-gray-300 bg-gray-800 hover:bg-gray-700">
+                    <a href="?{% if season_filter %}season={{ season_filter }}&{% endif %}page={{ page_obj.next_page_number }}" class="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-700 text-sm font-medium rounded-md text-gray-300 bg-gray-800 hover:bg-gray-700">
                         Next
                     </a>
                 {% endif %}

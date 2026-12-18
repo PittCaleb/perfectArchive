@@ -5,9 +5,11 @@ from django.contrib.auth.decorators import login_required, permission_required, 
 from .models import Game, Player, CustomUser, Syndication, StatisticsCache, PreliminaryLine, FastLine
 import json
 from django.core.paginator import Paginator
-from django.db.models import Count, Avg, Q, Sum, F
+from django.db.models import Count, Avg, Q, Sum, F, Max
+from django.conf import settings
 from collections import defaultdict
-from .stats_utils import update_statistics_cache
+from .stats_utils import update_statistics_cache, seasons_with_games, scope_for
+from .season_compare import compare_seasons
 from .forms import PreliminaryLineForm, FastLineForm
 from django.urls import reverse
 from django.contrib import messages
@@ -17,9 +19,17 @@ def search_games_view(request):
     query = request.GET.get('q', '').strip()
     sort_col = request.GET.get('sort', 'total')
     sort_dir = request.GET.get('dir', 'desc')
+    seasons = seasons_with_games()
+    season_filter = request.GET.get('season', 'all')
+    if season_filter != 'all' and not (season_filter.isdigit() and int(season_filter) in seasons):
+        season_filter = 'all'
 
-    # Fetch all players to establish accurate populations and allow default display
-    all_players = list(Player.objects.select_related('game').prefetch_related('game__players').all())
+    # Fetch all players to establish accurate populations and allow default display.
+    # With a season chosen, ranks and percentiles are within that season only.
+    players_qs = Player.objects.select_related('game').prefetch_related('game__players')
+    if season_filter != 'all':
+        players_qs = players_qs.filter(game__season=int(season_filter))
+    all_players = list(players_qs)
 
     prelim_correct_pop, prelim_score_pop = [], []
     fl_right_pop, fl_wrong_pop, fl_winnings_pop = [], [], []
@@ -171,6 +181,8 @@ def search_games_view(request):
 
     context = {
         'query': query,
+        'seasons': seasons,
+        'season_filter': season_filter,
         'page_obj': page_obj,
         'sort_col': sort_col,
         'sort_dir': sort_dir,
@@ -254,12 +266,26 @@ def index(request):
 @login_required
 @permission_required('archives.add_game', raise_exception=True)
 def score_game_view(request):
-    return render(request, 'archives/score_game.html')
+    next_numbers = {
+        row['season']: row['last'] + 1
+        for row in Game.objects.values('season').annotate(last=Max('game_number'))
+    }
+    return render(request, 'archives/score_game.html', {
+        'current_season': settings.CURRENT_SEASON,
+        'next_game_numbers_json': json.dumps(next_numbers),
+    })
 
 
 # View for the Recent Games page
 def recent_games_view(request):
+    seasons = seasons_with_games()
+    season_filter = request.GET.get('season', '')
+    season_filter = int(season_filter) if season_filter.isdigit() and int(season_filter) in seasons else None
+
+    # Permalinks compute their page number from the unfiltered list, so keep that ordering the same
     game_list = Game.objects.prefetch_related('players').order_by('-air_date', '-episode_number')
+    if season_filter:
+        game_list = game_list.filter(season=season_filter)
 
     for game in game_list:
         advancing_ids, winner_ids = _calculate_game_outcomes(game)
@@ -273,11 +299,17 @@ def recent_games_view(request):
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
 
-    return render(request, 'archives/recent_games.html', {'page_obj': page_obj})
+    return render(request, 'archives/recent_games.html', {
+        'page_obj': page_obj, 'seasons': seasons, 'season_filter': season_filter,
+    })
 
 
 # View for Permalink Redirection
-def game_permalink_view(request, game_id):
+def game_permalink_view(request, season, game_number):
+    game = Game.objects.filter(season=season, game_number=game_number).first()
+    if game is None:
+        return redirect('recent_games')
+    game_id = game.id
     all_game_ids = list(Game.objects.values_list('id', flat=True).order_by('-air_date', '-episode_number'))
 
     try:
@@ -288,6 +320,10 @@ def game_permalink_view(request, game_id):
         return redirect(redirect_url)
     except ValueError:
         return redirect('recent_games')
+
+
+def legacy_game_permalink_view(request, game_number):
+    return redirect('game_permalink', season=1, game_number=game_number)
 
 
 # View for Show Info page
@@ -309,12 +345,39 @@ def show_info_view(request):
 
 
 # View for Statistics page
-def statistics_view(request):
-    cached_stats = StatisticsCache.objects.order_by('-updated_at').first()
-    context = {}
+COMPARE = 'compare'
 
+
+def statistics_view(request):
+    seasons = seasons_with_games()
+    views = [str(s) for s in seasons] + ['all'] + ([COMPARE] if len(seasons) > 1 else [])
+
+    selected = request.GET.get('view')
+    if selected not in views:
+        # Default to the season currently airing once it has games, otherwise all seasons
+        current = str(settings.CURRENT_SEASON)
+        selected = current if current in views else 'all'
+
+    context = {'seasons': seasons, 'selected_view': selected, 'can_compare': COMPARE in views}
+
+    if selected == COMPARE:
+        try:
+            a = int(request.GET.get('a', seasons[0]))
+            b = int(request.GET.get('b', seasons[-1]))
+        except ValueError:
+            a, b = seasons[0], seasons[-1]
+        if a not in seasons or b not in seasons or a == b:
+            a, b = seasons[0], seasons[-1]
+        cache_a = StatisticsCache.objects.filter(scope=scope_for(a)).order_by('-updated_at').first()
+        cache_b = StatisticsCache.objects.filter(scope=scope_for(b)).order_by('-updated_at').first()
+        context.update({'season_a': a, 'season_b': b})
+        if cache_a and cache_b:
+            context['comparison'] = compare_seasons(cache_a.data, cache_b.data)
+        return render(request, 'archives/statistics.html', context)
+
+    cached_stats = StatisticsCache.objects.filter(scope=selected).order_by('-updated_at').first()
     if cached_stats:
-        context = cached_stats.data
+        context.update(cached_stats.data)
 
         latest_game_id = context.get('latest_game_id')
         if latest_game_id:
@@ -381,7 +444,7 @@ def add_preliminary_line_view(request):
         if form.is_valid():
             instance = form.save()
             messages.success(request,
-                             f"Successfully added line for Game {instance.game.id}, Round {instance.round_number}.")
+                             f"Successfully added line for {instance.game.label}, Round {instance.round_number}.")
 
             next_game_id = instance.game.id
             next_round_number = instance.round_number + 1
@@ -428,7 +491,7 @@ def add_fast_line_view(request):
         form = FastLineForm(request.POST)
         if form.is_valid():
             instance = form.save()
-            messages.success(request, f"Successfully added Fast Line for Game {instance.game.id}.")
+            messages.success(request, f"Successfully added Fast Line for {instance.game.label}.")
 
             num_lines_for_game = FastLine.objects.filter(game=instance.game).count()
             if num_lines_for_game < 2:
@@ -479,9 +542,16 @@ def game_entry_api(request):
     if request.method == 'POST':
         try:
             data = json.loads(request.body)
+            try:
+                season = int(data['season']) if data.get('season') is not None else settings.CURRENT_SEASON
+            except (TypeError, ValueError):
+                return JsonResponse({'message': 'Season must be a number.'}, status=400)
+            if season < 1:
+                return JsonResponse({'message': 'Season must be 1 or higher.'}, status=400)
             from django.db import transaction
             with transaction.atomic():
                 game = Game.objects.create(
+                    season=season,
                     submitted_by=request.user,
                     episode_title=data.get('episodeTitle'),
                     air_date=data.get('airDate'),
@@ -506,10 +576,16 @@ def game_entry_api(request):
                         total_winnings=scores.get('finalTotal', 0)
                     )
 
-            # After successfully saving, trigger the cache update
+            # After successfully saving, refresh this season's statistics and the all-seasons statistics
+            update_statistics_cache(season=game.season)
             update_statistics_cache()
 
-            return JsonResponse({'message': 'Game data saved successfully!'}, status=201)
+            return JsonResponse({
+                'message': 'Game data saved successfully!',
+                'season': game.season,
+                'game_number': game.game_number,
+                'label': game.label,
+            }, status=201)
         except json.JSONDecodeError:
             return JsonResponse({'message': 'Invalid JSON format.'}, status=400)
         except Exception as e:
