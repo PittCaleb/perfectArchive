@@ -54,7 +54,7 @@ class PreliminaryLineForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['game'].queryset = Game.objects.order_by('-id')
-        self.fields['game'].label_from_instance = lambda obj: f"Ep {obj.id}: {obj.episode_title}"
+        self.fields['game'].label_from_instance = lambda obj: f"{obj.label}: {obj.episode_title}"
 
 
 class FastLineForm(forms.ModelForm):
@@ -69,5 +69,5 @@ class FastLineForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['game'].queryset = Game.objects.order_by('-id')
-        self.fields['game'].label_from_instance = lambda obj: f"Ep {obj.id}: {obj.episode_title}"
+        self.fields['game'].label_from_instance = lambda obj: f"{obj.label}: {obj.episode_title}"
 

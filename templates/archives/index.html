@@ -26,7 +26,7 @@
 
     {% if latest_game %}
     <div class="text-center text-yellow-400 font-semibold mb-10">
-        <p>Through Game #{{ latest_game.id }} on {{ latest_game.air_date|date:"F j, Y" }}</p>
+        <p>Through Season {{ latest_game.season }}, Game #{{ latest_game.game_number }} on {{ latest_game.air_date|date:"F j, Y" }}</p>
     </div>
 
     <!-- Last Game Logged Section -->
@@ -40,11 +40,12 @@
                     <p class="text-sm text-gray-400">{{ latest_game.air_date|date:"F j, Y" }} (Ep. {{ latest_game.episode_number }})</p>
                 </div>
                 <div class="flex items-center space-x-4">
-                    <button class="permalink-btn text-gray-500 hover:text-yellow-400" data-link="{% url 'game_permalink' latest_game.id %}" title="Copy permalink">
+                    <button class="permalink-btn text-gray-500 hover:text-yellow-400" data-link="{% url 'game_permalink' latest_game.season latest_game.game_number %}" title="Copy permalink">
                         <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M12.586 4.586a2 2 0 112.828 2.828l-3 3a2 2 0 01-2.828 0 1 1 0 00-1.414 1.414 4 4 0 005.656 0l3-3a4 4 0 00-5.656-5.656l-1.5 1.5a1 1 0 101.414 1.414l1.5-1.5zm-5 5a2 2 0 012.828 0 1 1 0 101.414-1.414 4 4 0 00-5.656 0l-3 3a4 4 0 105.656 5.656l-1.5-1.5a1 1 0 10-1.414-1.414l-1.5 1.5a2 2 0 11-2.828-2.828l3-3z" clip-rule="evenodd"></path></svg>
                     </button>
-                    <div class="flex-shrink-0 w-12 h-12 bg-yellow-400 rounded-full flex items-center justify-center whitespace-nowrap">
-                        <span class="text-gray-900 font-bold text-base">Ep. {{ latest_game.id }}</span>
+                    <div class="flex-shrink-0 h-12 px-3 bg-yellow-400 rounded-full flex flex-col items-center justify-center whitespace-nowrap leading-tight" title="Season {{ latest_game.season }}, Game #{{ latest_game.game_number }}">
+                        <span class="text-gray-800 font-semibold text-xs uppercase tracking-wide">Season {{ latest_game.season }}</span>
+                        <span class="text-gray-900 font-bold text-base">Ep. {{ latest_game.game_number }}</span>
                     </div>
                 </div>
             </div>
@@ -110,8 +111,8 @@
                 <div class="col-span-4">
                     <p class="font-semibold text-lg text-white">{{ player.name }}</p>
                     <p class="text-xs text-gray-500">
-                        <a href="{% url 'game_permalink' player.game.id %}" class="hover:underline" title="View this game">
-                            Ep {{ player.game.id }} - {{ player.game.air_date|date:"n/j/y" }}
+                        <a href="{% url 'game_permalink' player.game.season player.game.game_number %}" class="hover:underline" title="View this game">
+                            {{ player.game.label }} - {{ player.game.air_date|date:"n/j/y" }}
                         </a>
                     </p>
                 </div>

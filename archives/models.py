@@ -60,6 +60,10 @@ class CustomUser(AbstractUser):
 
 
 class Game(models.Model):
+    # `id` is the database primary key and never changes. `season` + `game_number`
+    # is what people see ("Season 2, Game 14"); game numbering restarts each season.
+    season = models.PositiveSmallIntegerField(db_index=True)
+    game_number = models.PositiveIntegerField()
     air_date = models.DateField()
     episode_number = models.IntegerField(choices=[(1, '1'), (2, '2')])
     episode_title = models.CharField(max_length=255, blank=True)
@@ -72,12 +76,25 @@ class Game(models.Model):
     submitted_at = models.DateTimeField(auto_now_add=True)
     fast_line_tiebreaker_winner_podium = models.IntegerField(null=True, blank=True)
 
+    def save(self, *args, **kwargs):
+        if self.season is None:
+            self.season = settings.CURRENT_SEASON
+        if self.game_number is None:
+            last = Game.objects.filter(season=self.season).aggregate(n=models.Max('game_number'))['n']
+            self.game_number = (last or 0) + 1
+        super().save(*args, **kwargs)
+
+    @property
+    def label(self):
+        """Short human label, e.g. 'S2 Ep 14'."""
+        return f"S{self.season} Ep {self.game_number}"
+
     def __str__(self):
-        return f"Ep {self.id}: {self.episode_title} ({self.air_date})"
+        return f"{self.label}: {self.episode_title} ({self.air_date})"
 
     class Meta:
         ordering = ['-id']
-        unique_together = ('air_date', 'episode_number')
+        unique_together = [('air_date', 'episode_number'), ('season', 'game_number')]
 
 
 class Player(models.Model):
@@ -121,12 +138,15 @@ class Syndication(models.Model):
 
 
 class StatisticsCache(models.Model):
+    # 'all' for every season combined, otherwise the season number as a string ('1', '2', ...)
+    ALL = 'all'
+    scope = models.CharField(max_length=10, default=ALL, db_index=True)
     updated_at = models.DateTimeField(auto_now_add=True)
     through_game = models.ForeignKey(Game, on_delete=models.CASCADE, null=True, blank=True)
     data = models.JSONField()
 
     def __str__(self):
-        return f"Statistics Cache updated at {self.updated_at}"
+        return f"Statistics Cache ({self.scope}) updated at {self.updated_at}"
 
 
 class PreliminaryLine(models.Model):
@@ -158,7 +178,7 @@ class PreliminaryLine(models.Model):
     episode_correct_count = models.IntegerField()
 
     def __str__(self):
-        return f"Game {self.game.id}, Round {self.round_number}: {self.topic}"
+        return f"{self.game.label}, Round {self.round_number}: {self.topic}"
 
     class Meta:
         ordering = ['game', 'round_number']
@@ -185,7 +205,7 @@ class FastLine(models.Model):
         locals()[f'item{i}_position'] = models.CharField(max_length=6, choices=POSITION_CHOICES)
 
     def __str__(self):
-        return f"Game {self.game.id} Fast Line: {self.category}"
+        return f"{self.game.label} Fast Line: {self.category}"
 
     class Meta:
         ordering = ['game']

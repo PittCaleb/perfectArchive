@@ -10,7 +10,12 @@
     </header>
 
     <!-- Episode Information -->
-    <div class="bg-gray-800 border border-gray-700 rounded-xl p-6 mb-8 flex flex-col sm:flex-row items-center justify-center gap-6">
+    <div class="bg-gray-800 border border-gray-700 rounded-xl p-6 mb-8 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-6">
+        <div class="flex items-center gap-3">
+            <label for="season" class="font-semibold text-lg">Season:</label>
+            <input type="number" id="season" min="1" value="{{ current_season }}" class="w-20 bg-gray-700 border border-gray-600 rounded-md p-2 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            <span id="nextGameLabel" class="text-sm text-gray-400"></span>
+        </div>
         <div class="flex items-center gap-3">
             <label for="episodeTitle" class="font-semibold text-lg">Title:</label>
             <input type="text" id="episodeTitle" class="bg-gray-700 border border-gray-600 rounded-md p-2 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
@@ -403,6 +408,8 @@
                 fastLineCorrect: -1, fastLineIncorrect: -1, finalRoundCorrect: -1,
             }));
 
+            document.getElementById('season').value = CURRENT_SEASON;
+            updateNextGameLabel();
             document.getElementById('episodeTitle').value = '';
             document.getElementById('airDate').valueAsDate = new Date();
             document.querySelector('input[name="episodeNumber"][value="1"]').checked = true;
@@ -414,6 +421,20 @@
             });
             updateAllScores();
         }
+
+        // --- SEASON ---
+        const CURRENT_SEASON = {{ current_season }};
+        const NEXT_GAME_NUMBERS = {{ next_game_numbers_json|safe }};
+        function updateNextGameLabel() {
+            const season = parseInt(document.getElementById('season').value);
+            const label = document.getElementById('nextGameLabel');
+            if (!season || season < 1) { label.textContent = ''; return; }
+            const next = NEXT_GAME_NUMBERS[season] || 1;
+            label.textContent = `saves as S${season} Ep ${next}`;
+            label.className = season === CURRENT_SEASON ? 'text-sm text-gray-400' : 'text-sm text-orange-400 font-semibold';
+        }
+        document.getElementById('season').addEventListener('input', updateNextGameLabel);
+        updateNextGameLabel();
 
         // --- SUBMISSION ---
         async function handleSubmit() {
@@ -427,9 +448,10 @@
             const episodeTitle = document.getElementById('episodeTitle').value;
             const episodeElement = document.querySelector('input[name="episodeNumber"]:checked');
             const episodeNumber = episodeElement ? episodeElement.value : null;
+            const season = parseInt(document.getElementById('season').value);
 
-            if (!airDate || !episodeNumber || !episodeTitle) {
-                submitMessage.textContent = 'Please fill out Title, Air Date and Episode Number.';
+            if (!season || season < 1 || !airDate || !episodeNumber || !episodeTitle) {
+                submitMessage.textContent = 'Please fill out Season, Title, Air Date and Episode Number.';
                 submitMessage.className = 'text-red-400 mt-2 h-6';
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Submit Game Results';
@@ -439,6 +461,7 @@
             updateAllScores();
 
             const gameData = {
+                season: season,
                 episodeTitle: episodeTitle,
                 airDate: airDate,
                 episodeNumber: parseInt(episodeNumber),
@@ -478,7 +501,9 @@
                 });
 
                 if (response.ok) {
-                    submitMessage.textContent = 'Success! Data submitted. Resetting form...';
+                    const result = await response.json();
+                    NEXT_GAME_NUMBERS[result.season] = result.game_number + 1;
+                    submitMessage.textContent = `Success! Saved as ${result.label}. Resetting form...`;
                     submitMessage.className = 'text-green-400 mt-2 h-6';
 
                     setTimeout(() => {

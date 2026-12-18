@@ -6,3 +6,6 @@ remote_deploy.sh
 
 # Python bytecode
 __pycache__/
+
+# Local SQLite copy for development
+*.sqlite3

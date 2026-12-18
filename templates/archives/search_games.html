@@ -9,7 +9,11 @@
         <form method="GET" action="{% url 'search_games' %}" class="flex w-full md:w-auto shadow-sm">
             <input type="hidden" name="sort" value="{{ sort_col }}">
             <input type="hidden" name="dir" value="{{ sort_dir }}">
-            <input type="text" name="q" class="form-control text-gray-900 bg-white px-4 py-2 rounded-l-md w-full md:w-64 border-none focus:ring-2 focus:ring-yellow-400" placeholder="Search by player name..." value="{{ query }}">
+            <select name="season" onchange="this.form.submit()" class="text-gray-900 bg-white px-3 py-2 rounded-l-md border-none border-r border-gray-300 focus:ring-2 focus:ring-yellow-400" title="Season (ranks are within the chosen season)">
+                <option value="all" {% if season_filter == 'all' %}selected{% endif %}>All Seasons</option>
+                {% for s in seasons %}<option value="{{ s }}" {% if season_filter == s|stringformat:"s" %}selected{% endif %}>Season {{ s }}</option>{% endfor %}
+            </select>
+            <input type="text" name="q" class="form-control text-gray-900 bg-white px-4 py-2 w-full md:w-64 border-none focus:ring-2 focus:ring-yellow-400" placeholder="Search by player name..." value="{{ query }}">
             <button type="submit" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-6 rounded-r-md transition duration-150">Search</button>
         </form>
     </div>
@@ -21,67 +25,67 @@
                 <thead class="bg-gray-700 text-gray-200 border-b-2 border-gray-900">
                     <tr>
                         <th class="px-2 py-4 font-semibold">
-                            <a href="?q={{ query }}&sort=show&dir={% if sort_col == 'show' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
-                                <span>Show #</span>
+                            <a href="?q={{ query|urlencode }}&season={{ season_filter }}&sort=show&dir={% if sort_col == 'show' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
+                                <span>Game</span>
                                 <span class="text-xs mt-1 {% if sort_col == 'show' %}text-yellow-400{% else %}text-gray-500{% endif %}">{% if sort_col == 'show' and sort_dir == 'desc' %}&#9660;{% elif sort_col == 'show' and sort_dir == 'asc' %}&#9650;{% else %}&#8693;{% endif %}</span>
                             </a>
                         </th>
                         <th class="px-2 py-4 font-semibold">
-                            <a href="?q={{ query }}&sort=date&dir={% if sort_col == 'date' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
+                            <a href="?q={{ query|urlencode }}&season={{ season_filter }}&sort=date&dir={% if sort_col == 'date' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
                                 <span>Date</span>
                                 <span class="text-xs mt-1 {% if sort_col == 'date' %}text-yellow-400{% else %}text-gray-500{% endif %}">{% if sort_col == 'date' and sort_dir == 'desc' %}&#9660;{% elif sort_col == 'date' and sort_dir == 'asc' %}&#9650;{% else %}&#8693;{% endif %}</span>
                             </a>
                         </th>
                         <th class="px-2 py-4 font-semibold">
-                            <a href="?q={{ query }}&sort=name&dir={% if sort_col == 'name' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
+                            <a href="?q={{ query|urlencode }}&season={{ season_filter }}&sort=name&dir={% if sort_col == 'name' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
                                 <span>Name</span>
                                 <span class="text-xs mt-1 {% if sort_col == 'name' %}text-yellow-400{% else %}text-gray-500{% endif %}">{% if sort_col == 'name' and sort_dir == 'desc' %}&#9660;{% elif sort_col == 'name' and sort_dir == 'asc' %}&#9650;{% else %}&#8693;{% endif %}</span>
                             </a>
                         </th>
                         <th class="px-2 py-4 font-semibold">
-                            <a href="?q={{ query }}&sort=podium&dir={% if sort_col == 'podium' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
+                            <a href="?q={{ query|urlencode }}&season={{ season_filter }}&sort=podium&dir={% if sort_col == 'podium' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
                                 <span>Podium</span>
                                 <span class="text-xs mt-1 {% if sort_col == 'podium' %}text-yellow-400{% else %}text-gray-500{% endif %}">{% if sort_col == 'podium' and sort_dir == 'desc' %}&#9660;{% elif sort_col == 'podium' and sort_dir == 'asc' %}&#9650;{% else %}&#8693;{% endif %}</span>
                             </a>
                         </th>
                         <th class="px-2 py-4 font-semibold">
-                            <a href="?q={{ query }}&sort=prelim_correct&dir={% if sort_col == 'prelim_correct' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
+                            <a href="?q={{ query|urlencode }}&season={{ season_filter }}&sort=prelim_correct&dir={% if sort_col == 'prelim_correct' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
                                 <span>Prelim<br>Correct</span>
                                 <span class="text-xs mt-1 {% if sort_col == 'prelim_correct' %}text-yellow-400{% else %}text-gray-500{% endif %}">{% if sort_col == 'prelim_correct' and sort_dir == 'desc' %}&#9660;{% elif sort_col == 'prelim_correct' and sort_dir == 'asc' %}&#9650;{% else %}&#8693;{% endif %}</span>
                             </a>
                         </th>
                         <th class="px-2 py-4 font-semibold">
-                            <a href="?q={{ query }}&sort=prelim_score&dir={% if sort_col == 'prelim_score' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
+                            <a href="?q={{ query|urlencode }}&season={{ season_filter }}&sort=prelim_score&dir={% if sort_col == 'prelim_score' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
                                 <span>Prelim<br>Score</span>
                                 <span class="text-xs mt-1 {% if sort_col == 'prelim_score' %}text-yellow-400{% else %}text-gray-500{% endif %}">{% if sort_col == 'prelim_score' and sort_dir == 'desc' %}&#9660;{% elif sort_col == 'prelim_score' and sort_dir == 'asc' %}&#9650;{% else %}&#8693;{% endif %}</span>
                             </a>
                         </th>
                         <th class="px-2 py-4 font-semibold">
-                            <a href="?q={{ query }}&sort=fl_right&dir={% if sort_col == 'fl_right' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
+                            <a href="?q={{ query|urlencode }}&season={{ season_filter }}&sort=fl_right&dir={% if sort_col == 'fl_right' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
                                 <span>Fast Line<br>Right</span>
                                 <span class="text-xs mt-1 {% if sort_col == 'fl_right' %}text-yellow-400{% else %}text-gray-500{% endif %}">{% if sort_col == 'fl_right' and sort_dir == 'desc' %}&#9660;{% elif sort_col == 'fl_right' and sort_dir == 'asc' %}&#9650;{% else %}&#8693;{% endif %}</span>
                             </a>
                         </th>
                         <th class="px-2 py-4 font-semibold">
-                            <a href="?q={{ query }}&sort=fl_wrong&dir={% if sort_col == 'fl_wrong' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
+                            <a href="?q={{ query|urlencode }}&season={{ season_filter }}&sort=fl_wrong&dir={% if sort_col == 'fl_wrong' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
                                 <span>Fast Line<br>Wrong</span>
                                 <span class="text-xs mt-1 {% if sort_col == 'fl_wrong' %}text-yellow-400{% else %}text-gray-500{% endif %}">{% if sort_col == 'fl_wrong' and sort_dir == 'desc' %}&#9660;{% elif sort_col == 'fl_wrong' and sort_dir == 'asc' %}&#9650;{% else %}&#8693;{% endif %}</span>
                             </a>
                         </th>
                         <th class="px-2 py-4 font-semibold">
-                            <a href="?q={{ query }}&sort=fl_winnings&dir={% if sort_col == 'fl_winnings' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
+                            <a href="?q={{ query|urlencode }}&season={{ season_filter }}&sort=fl_winnings&dir={% if sort_col == 'fl_winnings' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
                                 <span>Winnings after<br>Fast Line</span>
                                 <span class="text-xs mt-1 {% if sort_col == 'fl_winnings' %}text-yellow-400{% else %}text-gray-500{% endif %}">{% if sort_col == 'fl_winnings' and sort_dir == 'desc' %}&#9660;{% elif sort_col == 'fl_winnings' and sort_dir == 'asc' %}&#9650;{% else %}&#8693;{% endif %}</span>
                             </a>
                         </th>
                         <th class="px-2 py-4 font-semibold">
-                            <a href="?q={{ query }}&sort=final_right&dir={% if sort_col == 'final_right' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
+                            <a href="?q={{ query|urlencode }}&season={{ season_filter }}&sort=final_right&dir={% if sort_col == 'final_right' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
                                 <span>Final Line<br>Right</span>
                                 <span class="text-xs mt-1 {% if sort_col == 'final_right' %}text-yellow-400{% else %}text-gray-500{% endif %}">{% if sort_col == 'final_right' and sort_dir == 'desc' %}&#9660;{% elif sort_col == 'final_right' and sort_dir == 'asc' %}&#9650;{% else %}&#8693;{% endif %}</span>
                             </a>
                         </th>
                         <th class="px-2 py-4 font-semibold">
-                            <a href="?q={{ query }}&sort=total&dir={% if sort_col == 'total' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
+                            <a href="?q={{ query|urlencode }}&season={{ season_filter }}&sort=total&dir={% if sort_col == 'total' and sort_dir == 'desc' %}asc{% else %}desc{% endif %}" class="hover:text-yellow-400 flex flex-col items-center justify-center">
                                 <span>Total<br>Winnings</span>
                                 <span class="text-xs mt-1 {% if sort_col == 'total' %}text-yellow-400{% else %}text-gray-500{% endif %}">{% if sort_col == 'total' and sort_dir == 'desc' %}&#9660;{% elif sort_col == 'total' and sort_dir == 'asc' %}&#9650;{% else %}&#8693;{% endif %}</span>
                             </a>
@@ -96,7 +100,7 @@
 
                         <td class="px-2 py-4">
                             <button onclick="toggleGameReport('{{ player.id }}')" class="font-bold text-blue-400 hover:text-blue-300 underline underline-offset-4 decoration-2 focus:outline-none">
-                                {{ player.game.id }}
+                                {{ player.game.label }}
                             </button>
                         </td>
 
@@ -166,7 +170,7 @@
 
                             <div class="bg-gray-800 border border-gray-700 rounded-lg p-6 max-w-4xl mx-auto shadow-lg text-left">
                                 <h3 class="text-xl font-bold text-white mb-4 border-b border-gray-700 pb-2">
-                                    Episode {{ player.game.id }} Results <span class="text-gray-400 text-sm font-normal ml-2">Aired {{ player.game.air_date|date:"n/j/y" }}</span>
+                                    {{ player.game.label }} Results <span class="text-gray-400 text-sm font-normal ml-2">Aired {{ player.game.air_date|date:"n/j/y" }}</span>
                                 </h3>
 
                                 <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -233,13 +237,13 @@
             </div>
             <div class="flex space-x-2">
                 {% if page_obj.has_previous %}
-                    <a href="?q={{ query }}&sort={{ sort_col }}&dir={{ sort_dir }}&page={{ page_obj.previous_page_number }}" class="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-md transition">&laquo; Prev</a>
+                    <a href="?q={{ query|urlencode }}&season={{ season_filter }}&sort={{ sort_col }}&dir={{ sort_dir }}&page={{ page_obj.previous_page_number }}" class="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-md transition">&laquo; Prev</a>
                 {% else %}
                     <span class="bg-gray-800 text-gray-500 px-4 py-2 rounded-md cursor-not-allowed">&laquo; Prev</span>
                 {% endif %}
 
                 {% if page_obj.has_next %}
-                    <a href="?q={{ query }}&sort={{ sort_col }}&dir={{ sort_dir }}&page={{ page_obj.next_page_number }}" class="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-md transition">Next &raquo;</a>
+                    <a href="?q={{ query|urlencode }}&season={{ season_filter }}&sort={{ sort_col }}&dir={{ sort_dir }}&page={{ page_obj.next_page_number }}" class="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-md transition">Next &raquo;</a>
                 {% else %}
                     <span class="bg-gray-800 text-gray-500 px-4 py-2 rounded-md cursor-not-allowed">Next &raquo;</span>
                 {% endif %}

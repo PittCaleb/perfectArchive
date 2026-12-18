@@ -13,7 +13,7 @@
             <div class="flex justify-between items-center bg-gray-800 p-3 rounded-xl border border-gray-700">
                 <div>
                     <h1 class="text-2xl font-bold">
-                        <span class="text-base text-gray-400 font-normal">Game #<span id="game-id-display"></span>,</span>
+                        <span class="text-base text-gray-400 font-normal"><span id="game-id-display"></span>,</span>
                         Round <span id="round-number-display"></span>
                     </h1>
                 </div>
@@ -327,7 +327,7 @@
 
         function initRound() {
             const roundData = gameData.rounds[String(currentRound)];
-            document.getElementById('game-id-display').textContent = gameData.gameId;
+            document.getElementById('game-id-display').textContent = gameData.gameLabel;
             document.getElementById('round-number-display').textContent = currentRound;
             document.getElementById('round-value-display').textContent = `$${ROUND_VALUES[currentRound]}`;
             document.getElementById('topic-display').textContent = roundData.topic;

@@ -14,7 +14,9 @@ urlpatterns = [
     path('about/', views.about_view, name='about'),
 
     # Permalink route for individual games
-    path('game/<int:game_id>/', views.game_permalink_view, name='game_permalink'),
+    path('game/<int:season>/<int:game_number>/', views.game_permalink_view, name='game_permalink'),
+    # Links shared before seasons existed: /game/<n>/ meant Season 1, game n
+    path('game/<int:game_number>/', views.legacy_game_permalink_view, name='legacy_game_permalink'),
 
     # Admin-only pages
     path('game-admin/', views.game_admin_view, name='game_admin'),
