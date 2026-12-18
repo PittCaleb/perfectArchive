@@ -6,7 +6,6 @@ from .models import Game, Player, CustomUser, Syndication, StatisticsCache, Prel
 import json
 from django.core.paginator import Paginator
 from django.db.models import Count, Avg, Q, Sum, F, Max
-from django.conf import settings
 from collections import defaultdict
 from .stats_utils import update_statistics_cache, seasons_with_games, scope_for
 from .season_compare import compare_seasons
@@ -271,7 +270,7 @@ def score_game_view(request):
         for row in Game.objects.values('season').annotate(last=Max('game_number'))
     }
     return render(request, 'archives/score_game.html', {
-        'current_season': settings.CURRENT_SEASON,
+        'current_season': Game.latest_season(),
         'next_game_numbers_json': json.dumps(next_numbers),
     })
 
@@ -354,9 +353,8 @@ def statistics_view(request):
 
     selected = request.GET.get('view')
     if selected not in views:
-        # Default to the season currently airing once it has games, otherwise all seasons
-        current = str(settings.CURRENT_SEASON)
-        selected = current if current in views else 'all'
+        # Default to the latest season
+        selected = str(seasons[-1]) if seasons else 'all'
 
     context = {'seasons': seasons, 'selected_view': selected, 'can_compare': COMPARE in views}
 
@@ -543,7 +541,7 @@ def game_entry_api(request):
         try:
             data = json.loads(request.body)
             try:
-                season = int(data['season']) if data.get('season') is not None else settings.CURRENT_SEASON
+                season = int(data['season']) if data.get('season') is not None else Game.latest_season()
             except (TypeError, ValueError):
                 return JsonResponse({'message': 'Season must be a number.'}, status=400)
             if season < 1:
