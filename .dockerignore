@@ -1,0 +1,14 @@
+# Keep secrets and local clutter out of the image
+.env
+.git
+.github
+.venv
+venv
+*.sqlite3
+remote_deploy.sh
+user_data.sh
+local_build.sh
+django_context.txt
+readme.txt
+staticfiles
+**/__pycache__
