@@ -19,6 +19,7 @@ on:
 permissions:
   contents: read
   packages: write
+  statuses: write   # the "coverage" status with the % on PRs and commits
 
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.ref) || 'deploy' }}
@@ -50,6 +51,17 @@ jobs:
             echo
             python -m coverage report --format=markdown
           } >> "$GITHUB_STEP_SUMMARY"
+      # Shows as a "coverage" check with the % in the PR's checks list (and on the commit)
+      - name: Post coverage status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          TOTAL=$(python -m coverage report --format=total)
+          gh api "repos/${{ github.repository }}/statuses/$SHA" \
+            -f state=success -f context=coverage \
+            -f description="${TOTAL}% of lines covered" \
+            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
   build:
     needs: test
