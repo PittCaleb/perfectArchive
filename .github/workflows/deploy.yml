@@ -19,6 +19,7 @@ on:
 permissions:
   contents: read
   packages: write
+  statuses: write   # the "coverage" status with the % on PRs and commits
 
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.ref) || 'deploy' }}
@@ -37,9 +38,30 @@ jobs:
           python-version: "3.11"
           cache: pip
       # Tests run on SQLite, so the MySQL client library isn't needed here
-      - run: grep -v -i mysqlclient requirements.txt > /tmp/requirements-test.txt && pip install -r /tmp/requirements-test.txt
+      - run: grep -v -i mysqlclient requirements.txt > /tmp/requirements-test.txt && pip install -r /tmp/requirements-test.txt -r requirements-dev.txt
       - run: python manage.py makemigrations --check --dry-run --settings=perfectarchive.settings_test
-      - run: python manage.py test --settings=perfectarchive.settings_test
+      - name: Tests with coverage
+        run: python -m coverage run manage.py test --settings=perfectarchive.settings_test
+      # Only after the tests pass: coverage % in the log and on the run's summary page
+      - name: Coverage report
+        run: |
+          python -m coverage report
+          {
+            echo "## Test coverage: $(python -m coverage report --format=total)%"
+            echo
+            python -m coverage report --format=markdown
+          } >> "$GITHUB_STEP_SUMMARY"
+      # Shows as a "coverage" check with the % in the PR's checks list (and on the commit)
+      - name: Post coverage status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          TOTAL=$(python -m coverage report --format=total)
+          gh api "repos/${{ github.repository }}/statuses/$SHA" \
+            -f state=success -f context=coverage \
+            -f description="${TOTAL}% of lines covered" \
+            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
   build:
     needs: test
